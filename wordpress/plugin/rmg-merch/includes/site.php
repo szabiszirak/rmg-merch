@@ -46,8 +46,6 @@ add_action('admin_init', function () {
 	update_option('woocommerce_calc_taxes', 'no');
 	update_option('woocommerce_enable_guest_checkout', 'no');
 	update_option('woocommerce_coming_soon', 'no');
-	$cod = (array) get_option('woocommerce_cod_settings', []);
-	update_option('woocommerce_cod_settings', array_merge($cod, ['enabled' => 'yes', 'title' => 'Készpénz az iskolában', 'description' => 'A pulóver árát készpénzben, az iskolában fizeted.', 'instructions' => 'A pulóver árát készpénzben, az iskolában fizeted az átvételkor vagy a szervezőnél.']));
 	rmg_product_id();
 	update_option('rmg_setup_done', 1);
 });

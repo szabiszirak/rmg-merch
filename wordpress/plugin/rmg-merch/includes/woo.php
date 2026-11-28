@@ -91,7 +91,8 @@ function rmg_create_order(WP_User $user, array $body): array {
 	if (!preg_match('/^[-a-f0-9]{36}$/', $token)) throw new RMG_Error('Hibás rendelés.');
 	$q = rmg_validate_items($body['items'] ?? null);
 	$methods = rmg_payment_methods();
-	$method = (string) ($body['payment'] ?? ($methods[0] ?? RMG_PAY_COD));
+	if (!$methods) throw new RMG_Error('Az online fizetés még nincs beállítva, ezért most nem lehet rendelni. Nézz vissza később.', 503);
+	$method = (string) ($body['payment'] ?? $methods[0]);
 	if (!in_array($method, $methods, true)) throw new RMG_Error('Ez a fizetési mód most nem választható.');
 	$billing = $method === RMG_PAY_BARION ? rmg_validate_billing($body['billing'] ?? null) : null;
 

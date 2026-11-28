@@ -13,6 +13,8 @@ defined('ABSPATH') || exit;
 
 const RMG_PAY_BARION = 'barion';
 const RMG_PAY_COD = 'cod';
+/** Készpénzes fizetés nincs (2026-11-28 döntés); a régi készpénzes rendelések megjelenítése marad. */
+const RMG_ALLOW_COD = false;
 
 /** Az engedélyezett Barion fizetési mód, vagy null, ha nincs telepítve / nincs bekapcsolva. */
 function rmg_barion_gateway(): ?WC_Payment_Gateway {
@@ -23,12 +25,11 @@ function rmg_barion_gateway(): ?WC_Payment_Gateway {
 	return $g;
 }
 
-/** A készpénzes fizetés be van-e kapcsolva. Ha egyik mód sem érhető el, a készpénz marad (korábbi működés). */
+/** A készpénzes fizetés választható-e (csak ha RMG_ALLOW_COD és a WooCommerce-ben is be van kapcsolva). */
 function rmg_cod_enabled(): bool {
-	if (!function_exists('WC') || !WC()->payment_gateways()) return true;
+	if (!RMG_ALLOW_COD || !function_exists('WC') || !WC()->payment_gateways()) return false;
 	$g = WC()->payment_gateways()->payment_gateways()[RMG_PAY_COD] ?? null;
-	$on = $g instanceof WC_Payment_Gateway && $g->enabled === 'yes';
-	return $on || !rmg_barion_gateway();
+	return $g instanceof WC_Payment_Gateway && $g->enabled === 'yes';
 }
 
 function rmg_payment_methods(): array {

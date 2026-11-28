@@ -64,8 +64,8 @@ function rmg_settings_page() {
 	<tr><th><label for="rmg_contact_email">Kapcsolati e-mail</label></th><td><input class="regular-text" type="email" id="rmg_contact_email" name="rmg_contact_email" value="<?php echo esc_attr(rmg_contact_email()); ?>"></td></tr>
 	<tr><th><label for="rmg_seller_name">Eladó (adatkezelő) neve</label></th><td><input class="regular-text" id="rmg_seller_name" name="rmg_seller_name" value="<?php echo esc_attr(rmg_seller_name()); ?>" placeholder="pl. Minta Kft. vagy Minta János e.v.">
 	<p class="description">A Barion adattovábbítási nyilatkozatában jelenik meg a kosárban. Online fizetésnél kötelező.</p></td></tr>
-	<tr><th>Fizetési módok</th><td><?php $pm = rmg_payment_config(); echo $pm['barion'] ? '<strong>Online bankkártya (Barion)' . ($pm['barion']['test'] ? ' – TESZT (Sandbox)' : '') . '</strong> bekapcsolva' : 'Online bankkártya (Barion): <em>nincs bekapcsolva</em>'; echo ' · Készpénz az iskolában: ' . ($pm['cod'] ? 'bekapcsolva' : 'kikapcsolva'); ?>
-	<p class="description">A fizetési módokat a WooCommerce → Beállítások → Fizetések oldalon lehet be- és kikapcsolni.</p></td></tr>
+	<tr><th>Fizetési módok</th><td><?php $pm = rmg_payment_config(); echo $pm['barion'] ? '<strong>Online bankkártya (Barion)' . ($pm['barion']['test'] ? ' – TESZT (Sandbox)' : '') . '</strong> bekapcsolva' : 'Online bankkártya (Barion): <em>nincs bekapcsolva</em>'; ?>
+	<p class="description">Csak online bankkártyás fizetés van. A Barion bővítményt a WooCommerce → Beállítások → Fizetések → Barion oldalon lehet beállítani; amíg nincs bekapcsolva, rendelni nem lehet.</p></td></tr>
 	<tr><th>Pulóver és ár</th><td><?php if ($pid): ?><a class="button" href="<?php echo esc_url(get_edit_post_link($pid)); ?>">Termék szerkesztése (most: <?php echo esc_html(number_format(rmg_price(), 0, ',', ' ')); ?> Ft)</a><p class="description">Az árat a termék változatainál lehet átírni; az oldal automatikusan átveszi.</p><?php else: ?>A termék a WooCommerce aktiválása után automatikusan létrejön.<?php endif; ?></td></tr>
 	</table><?php submit_button('Mentés'); ?></form>
 	<?php endif; ?></div>
