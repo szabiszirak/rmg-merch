@@ -11,6 +11,7 @@ function rmg_frontend_config(): array {
 		'contactEmail' => rmg_contact_email(),
 		'privacyUrl' => get_privacy_policy_url() ?: '',
 		'home' => home_url('/'),
+		'payments' => rmg_payment_config(),
 	];
 }
 
@@ -19,7 +20,10 @@ add_action('template_redirect', function () {
 	if (!function_exists('is_woocommerce') || is_admin()) return;
 	if (function_exists('is_checkout_pay_page') && (is_checkout_pay_page() || is_order_received_page())) return;
 	if (is_shop() || is_product() || is_product_category() || is_product_tag() || is_cart() || is_checkout() || is_account_page()) {
-		wp_safe_redirect(home_url('/'), 302);
+		// A Barion megszakított fizetésnél hibaüzenettel a kosárra küld vissza: nálunk a Fiók panel mutatja.
+		$cancelled = is_cart() && function_exists('wc_notice_count') && WC()->session && wc_notice_count('error') > 0;
+		if ($cancelled) wc_clear_notices();
+		wp_safe_redirect($cancelled ? add_query_arg('fizetes', 'megszakadt', home_url('/')) : home_url('/'), 302);
 		exit;
 	}
 });

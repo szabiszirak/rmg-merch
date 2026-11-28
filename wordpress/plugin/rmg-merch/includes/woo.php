@@ -90,6 +90,10 @@ function rmg_create_order(WP_User $user, array $body): array {
 	$token = strtolower((string) ($body['token'] ?? ''));
 	if (!preg_match('/^[-a-f0-9]{36}$/', $token)) throw new RMG_Error('Hibás rendelés.');
 	$q = rmg_validate_items($body['items'] ?? null);
+	$methods = rmg_payment_methods();
+	$method = (string) ($body['payment'] ?? ($methods[0] ?? RMG_PAY_COD));
+	if (!in_array($method, $methods, true)) throw new RMG_Error('Ez a fizetési mód most nem választható.');
+	$billing = $method === RMG_PAY_BARION ? rmg_validate_billing($body['billing'] ?? null) : null;
 
 	$lock = 'rmg_order_' . md5($token);
 	if (get_transient($lock)) throw new RMG_Error('A rendelés feldolgozása folyamatban van, várj egy pillanatot.', 409);
@@ -99,7 +103,9 @@ function rmg_create_order(WP_User $user, array $body): array {
 		if ($existing) {
 			$o = $existing[0];
 			if ((int) $o->get_customer_id() !== $user->ID) throw new RMG_Error('Hibás rendelés.');
-			return ['id' => rmg_order_label($o), 'total' => (int) round((float) $o->get_total())];
+			$out = ['id' => rmg_order_label($o), 'total' => (int) round((float) $o->get_total()), 'payment' => rmg_order_method($o)];
+			if (rmg_is_unpaid_online($o) && $o->get_status() !== 'checkout-draft') $out['paymentUrl'] = rmg_start_barion_payment($o);
+			return $out;
 		}
 		$vars = rmg_variations();
 		$order = wc_create_order(['customer_id' => $user->ID, 'created_via' => 'rmg-merch']);
@@ -112,21 +118,30 @@ function rmg_create_order(WP_User $user, array $body): array {
 		$order->set_billing_first_name($first);
 		$order->set_billing_last_name($last);
 		$order->set_billing_email($user->user_email);
-		$order->set_payment_method('cod');
-		$order->set_payment_method_title('Készpénz az iskolában');
+		$order->set_payment_method($method);
+		$order->set_payment_method_title(rmg_payment_title($method));
+		if ($billing) {
+			rmg_apply_billing($order, $billing);
+			rmg_save_user_billing($user->ID, $billing);
+		}
 		$order->update_meta_data('_rmg_token', $token);
 		$order->update_meta_data('_rmg_class', $profile['schoolClass']);
 		$order->update_meta_data('_rmg_name', $profile['name']);
 		$order->update_meta_data('_rmg_paid', 0);
 		$order->update_meta_data('_rmg_collected', 0);
 		$order->calculate_totals(false);
-		$order->set_status('on-hold', 'Készpénzes fizetés az iskolában.');
+		if ($method === RMG_PAY_BARION) $order->set_status('pending', 'Online bankkártyás fizetés (Barion), a vevő a fizetőoldalra kerül.');
+		else $order->set_status('on-hold', 'Készpénzes fizetés az iskolában.');
 		$order->save();
-		return ['id' => rmg_order_label($order), 'total' => (int) round((float) $order->get_total())];
+		$out = ['id' => rmg_order_label($order), 'total' => (int) round((float) $order->get_total()), 'payment' => $method];
+		if ($method === RMG_PAY_BARION) $out['paymentUrl'] = rmg_start_barion_payment($order);
+		return $out;
 	} finally {
 		delete_transient($lock);
 	}
 }
+
+function rmg_order_method(WC_Order $o): string { return $o->get_payment_method() === RMG_PAY_BARION ? RMG_PAY_BARION : RMG_PAY_COD; }
 
 function rmg_order_label(WC_Order $o): string { return 'RMG-' . str_pad((string) $o->get_order_number(), 4, '0', STR_PAD_LEFT); }
 
@@ -155,13 +170,20 @@ function rmg_order_row(WC_Order $o): array {
 		'paid' => (int) $o->get_meta('_rmg_paid'),
 		'collected' => (int) $o->get_meta('_rmg_collected'),
 		'status' => $o->get_status(),
+		'payment' => rmg_order_method($o),
 		'createdAt' => $created ? $created->setTimezone(new DateTimeZone('UTC'))->format('Y-m-d\TH:i:s.000\Z') : gmdate('Y-m-d\TH:i:s.000\Z'),
 	];
 }
 
-function rmg_orders(array $args = []): array {
+/** Rendelések a felület formátumában. A szervezői listából kimaradnak a ki nem fizetett (függő, sikertelen, megszakított) online rendelések. */
+function rmg_orders(array $args = [], bool $mine = false): array {
 	$orders = wc_get_orders(array_merge(['limit' => -1, 'orderby' => 'date', 'order' => 'DESC', 'type' => 'shop_order', 'status' => array_keys(wc_get_order_statuses())], $args));
-	return array_values(array_map('rmg_order_row', array_filter($orders, fn($o) => $o instanceof WC_Order && $o->get_status() !== 'trash')));
+	$orders = array_filter($orders, fn($o) => $o instanceof WC_Order && $o->get_status() !== 'trash' && ($mine ? $o->get_status() !== 'checkout-draft' : !rmg_is_unpaid_online($o)));
+	return array_values(array_map(function (WC_Order $o) use ($mine) {
+		$row = rmg_order_row($o);
+		if ($mine) $row['canPay'] = rmg_can_pay($o);
+		return $row;
+	}, $orders));
 }
 
 /** Fizetve / Átadva jelölés, a WooCommerce-állapot szinkronizálásával. */
@@ -170,7 +192,7 @@ function rmg_set_flag(WC_Order $o, string $field, bool $value): void {
 	$o->update_meta_data('_rmg_' . $field, $value ? 1 : 0);
 	$paid = (int) $o->get_meta('_rmg_paid'); $coll = (int) $o->get_meta('_rmg_collected');
 	if (!in_array($o->get_status(), ['cancelled', 'refunded', 'failed'], true)) {
-		$target = $paid && $coll ? 'completed' : ($paid ? 'processing' : 'on-hold');
+		$target = $paid && $coll ? 'completed' : ($paid ? 'processing' : (rmg_is_unpaid_online($o) ? $o->get_status() : 'on-hold'));
 		if ($o->get_status() !== $target) {
 			$note = $field === 'paid' ? ($value ? 'Fizetve (szervező jelölte).' : 'Fizetés visszavonva.') : ($value ? 'Átadva (szervező jelölte).' : 'Átadás visszavonva.');
 			$o->set_status($target, $note);
@@ -183,7 +205,11 @@ function rmg_set_flag(WC_Order $o, string $field, bool $value): void {
 add_action('woocommerce_order_status_changed', function ($id, $from, $to) {
 	$o = wc_get_order($id);
 	if (!$o || $o->get_created_via() !== 'rmg-merch') return;
-	if ($to === 'completed') { $o->update_meta_data('_rmg_paid', 1); $o->update_meta_data('_rmg_collected', 1); $o->save_meta_data(); }
+	// Sikeres online fizetés (Barion): a WooCommerce processing (vagy beállítástól függően completed) állapotot ad,
+	// ekkor csak a Fizetve jelölő áll be; az Átadva-t a szervező jelöli.
+	$fromPayment = $o->get_payment_method() === RMG_PAY_BARION && in_array($from, ['pending', 'failed', 'on-hold', 'cancelled'], true);
+	if ($to === 'completed' && $fromPayment) { if (!(int) $o->get_meta('_rmg_paid')) { $o->update_meta_data('_rmg_paid', 1); $o->save_meta_data(); } }
+	elseif ($to === 'completed') { $o->update_meta_data('_rmg_paid', 1); $o->update_meta_data('_rmg_collected', 1); $o->save_meta_data(); }
 	elseif ($to === 'processing' && !(int) $o->get_meta('_rmg_paid')) { $o->update_meta_data('_rmg_paid', 1); $o->save_meta_data(); }
 }, 10, 3);
 
@@ -200,4 +226,14 @@ add_action('manage_shop_order_posts_custom_column', function ($col, $id) { if ($
 add_action('woocommerce_admin_order_data_after_billing_address', function ($o) {
 	$c = $o->get_meta('_rmg_class');
 	if ($c) echo '<p><strong>Osztály:</strong> ' . esc_html($c) . '</p>';
+	if ($o->get_created_via() === 'rmg-merch') echo '<p><strong>Fizetve (RMG):</strong> ' . ((int) $o->get_meta('_rmg_paid') ? 'igen' : 'nem') . ' · <strong>Átadva:</strong> ' . ((int) $o->get_meta('_rmg_collected') ? 'igen' : 'nem') . '</p>';
+});
+
+/** Biztonsági háló: ha a fizetési bővítmény payment_complete()-et hív, a Fizetve jelölő mindenképp álljon be. */
+add_action('woocommerce_payment_complete', function ($id) {
+	$o = wc_get_order($id);
+	if (!$o || $o->get_created_via() !== 'rmg-merch' || (int) $o->get_meta('_rmg_paid')) return;
+	$o->update_meta_data('_rmg_paid', 1);
+	$o->add_order_note('Fizetve (online fizetés sikeres).');
+	$o->save();
 });

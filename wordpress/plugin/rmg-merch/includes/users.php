@@ -63,7 +63,7 @@ function rmg_session_user(): ?array {
 	$u = wp_get_current_user();
 	if (!$u || !$u->ID) return null;
 	$p = rmg_profile($u->ID);
-	return ['email' => $u->user_email, 'name' => $p['name'], 'schoolClass' => $p['schoolClass'], 'admin' => current_user_can('manage_woocommerce')];
+	return ['email' => $u->user_email, 'name' => $p['name'], 'schoolClass' => $p['schoolClass'], 'admin' => current_user_can('manage_woocommerce'), 'billing' => rmg_user_billing($u->ID)];
 }
 
 function rmg_save_profile(int $uid, $name, $class): void {

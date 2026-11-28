@@ -19,7 +19,7 @@ add_action('rest_api_init', function () {
 		['methods' => 'GET', 'callback' => rmg_rest(fn() => rmg_campaign()), 'permission_callback' => $pub],
 		['methods' => 'POST', 'callback' => rmg_rest('rmg_rest_save_campaign'), 'permission_callback' => $admin],
 	]);
-	register_rest_route($ns, '/my-orders', ['methods' => 'GET', 'callback' => rmg_rest(fn() => rmg_orders(['customer_id' => get_current_user_id()])), 'permission_callback' => $auth]);
+	register_rest_route($ns, '/my-orders', ['methods' => 'GET', 'callback' => rmg_rest(fn() => rmg_orders(['customer_id' => get_current_user_id()], true)), 'permission_callback' => $auth]);
 	register_rest_route($ns, '/orders', [
 		['methods' => 'GET', 'callback' => rmg_rest(fn() => rmg_orders()), 'permission_callback' => $admin],
 		['methods' => 'POST', 'callback' => rmg_rest(function (WP_REST_Request $r) {
@@ -33,6 +33,7 @@ add_action('rest_api_init', function () {
 			return ['ok' => true];
 		}), 'permission_callback' => $admin],
 	]);
+	register_rest_route($ns, '/pay', ['methods' => 'POST', 'callback' => rmg_rest('rmg_rest_pay'), 'permission_callback' => $auth]);
 	register_rest_route($ns, '/class-reset', [
 		['methods' => 'GET', 'callback' => rmg_rest(fn() => rmg_class_status()), 'permission_callback' => $admin],
 		['methods' => 'POST', 'callback' => rmg_rest(function (WP_REST_Request $r) {
@@ -93,7 +94,7 @@ function rmg_accounts(): array {
 	$stats = [];
 	$orders = wc_get_orders(['limit' => -1, 'type' => 'shop_order', 'status' => array_keys(wc_get_order_statuses())]);
 	foreach ($orders as $o) {
-		if (!$o instanceof WC_Order || $o->get_status() === 'trash' || !($cid = $o->get_customer_id())) continue;
+		if (!$o instanceof WC_Order || $o->get_status() === 'trash' || rmg_is_unpaid_online($o) || !($cid = $o->get_customer_id())) continue;
 		$stats[$cid] ??= ['orders' => 0, 'pieces' => 0];
 		$stats[$cid]['orders']++;
 		$stats[$cid]['pieces'] += (int) $o->get_item_count();

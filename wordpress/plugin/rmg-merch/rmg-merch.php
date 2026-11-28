@@ -17,6 +17,7 @@ require_once RMG_DIR . '/includes/config.php';
 require_once RMG_DIR . '/includes/google.php';
 require_once RMG_DIR . '/includes/users.php';
 require_once RMG_DIR . '/includes/woo.php';
+require_once RMG_DIR . '/includes/payments.php';
 require_once RMG_DIR . '/includes/rest.php';
 require_once RMG_DIR . '/includes/admin.php';
 require_once RMG_DIR . '/includes/site.php';
