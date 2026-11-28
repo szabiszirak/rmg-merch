@@ -134,20 +134,34 @@ function rmg_start_barion_payment(WC_Order $o): string {
 		$o->set_payment_method_title(rmg_payment_title(RMG_PAY_BARION));
 	}
 	$o->save();
+	$GLOBALS['rmg_barion_error'] = '';
 	try {
 		$res = $g->process_payment($o->get_id());
 	} catch (Throwable $e) {
-		if (defined('WP_DEBUG') && WP_DEBUG) error_log('[rmg] Barion: ' . $e);
+		$GLOBALS['rmg_barion_error'] = $e->getMessage();
 		$res = null;
 	}
 	$url = is_array($res) && ($res['result'] ?? '') === 'success' ? (string) ($res['redirect'] ?? '') : '';
 	if ($url === '' || !filter_var($url, FILTER_VALIDATE_URL) || wp_parse_url($url, PHP_URL_SCHEME) !== 'https') {
 		$o = wc_get_order($o->get_id());
-		if ($o && $o->has_status('pending')) $o->update_status('failed', 'A Barion-fizetés indítása nem sikerült.');
-		throw new RMG_Error('Az online fizetés most nem indítható. Próbáld újra később, vagy válaszd a készpénzes fizetést.', 502);
+		$why = trim((string) ($GLOBALS['rmg_barion_error'] ?? ''));
+		if ($o && $o->has_status('pending')) $o->update_status('failed', 'A Barion-fizetés indítása nem sikerült.' . ($why ? ' Barion: ' . $why : ''));
+		// A pontos okot csak a szervező látja (pl. hibás POSKey vagy Barion e-mail).
+		$detail = $why && current_user_can('manage_woocommerce') ? ' (Szervezői információ – Barion válasza: ' . $why . ')' : '';
+		throw new RMG_Error('Az online fizetés most nem indítható. Próbáld újra néhány perc múlva.' . $detail, 502);
 	}
 	return $url;
 }
+
+/** A Barion PreparePayment hibáinak rögzítése (a bővítmény csak a saját naplójába írná). */
+add_action('woocommerce_barion_prepare_payment_called', function ($payment, $order) {
+	if (!is_object($payment) || !empty($payment->RequestSuccessful)) return;
+	$msgs = [];
+	foreach ((array) ($payment->Errors ?? []) as $e) {
+		$msgs[] = trim(implode(' – ', array_filter([(string) ($e->ErrorCode ?? ''), (string) ($e->Title ?? ''), (string) ($e->Description ?? '')])));
+	}
+	$GLOBALS['rmg_barion_error'] = $msgs ? implode('; ', array_filter($msgs)) : 'ismeretlen hiba (nincs válasz a Barion szerverétől)';
+}, 10, 2);
 
 /** POST /pay – fizetés újraindítása egy saját, még nem fizetett Barion-rendeléshez. */
 function rmg_rest_pay(WP_REST_Request $r): array {
