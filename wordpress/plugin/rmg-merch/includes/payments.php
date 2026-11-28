@@ -16,8 +16,17 @@ defined('ABSPATH') || exit;
  * woocommerce_barion_settings opciót, és PHP-figyelmeztetést ír ki minden oldalra (ez elrontja a belépést is).
  * Amíg nincs elmentve, üres alapértéket adunk vissza.
  */
+const RMG_BARION_DEFAULTS = [
+	'enabled' => 'no', 'title' => 'Online bankkártya (Barion)', 'description' => 'Biztonságos bankkártyás fizetés a Barion fizetőoldalán.',
+	'poskey' => '', 'payee' => '', 'barion_pixel_id' => '', 'order_status' => 'automatic', 'rejected_status' => 'no',
+	'expired_status' => 'no', 'environment' => 'test', 'tracking_enabled' => 'no',
+];
 add_filter('default_option_woocommerce_barion_settings', function ($default) {
-	return is_array($default) ? $default : ['barion_pixel_id' => ''];
+	return is_array($default) ? $default + RMG_BARION_DEFAULTS : RMG_BARION_DEFAULTS;
+});
+/** Mentett, de hiányos beállításnál is legyen minden kulcs (a bővítmény közvetlenül olvassa őket). */
+add_filter('option_woocommerce_barion_settings', function ($v) {
+	return is_array($v) ? $v + RMG_BARION_DEFAULTS : RMG_BARION_DEFAULTS;
 });
 
 const RMG_PAY_BARION = 'barion';
