@@ -11,6 +11,15 @@
  */
 defined('ABSPATH') || exit;
 
+/**
+ * A Barion bővítmény (3.10.x) a beállításai első mentése előtt tömbként olvassa a még nem létező
+ * woocommerce_barion_settings opciót, és PHP-figyelmeztetést ír ki minden oldalra (ez elrontja a belépést is).
+ * Amíg nincs elmentve, üres alapértéket adunk vissza.
+ */
+add_filter('default_option_woocommerce_barion_settings', function ($default) {
+	return is_array($default) ? $default : ['barion_pixel_id' => ''];
+});
+
 const RMG_PAY_BARION = 'barion';
 const RMG_PAY_COD = 'cod';
 /** Készpénzes fizetés nincs (2026-11-28 döntés); a régi készpénzes rendelések megjelenítése marad. */
