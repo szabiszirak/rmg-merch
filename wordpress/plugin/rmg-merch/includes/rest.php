@@ -83,6 +83,7 @@ function rmg_rest_save_campaign(WP_REST_Request $r): array {
 	$start = rmg_budapest_to_iso((string) $r['start']);
 	$end = rmg_budapest_to_iso((string) $r['end']);
 	if (strtotime($end) <= strtotime($start)) throw new RMG_Error('A zárásnak a kezdés után kell lennie.');
+	if (strtotime($end) <= time()) throw new RMG_Error('A zárás időpontja már elmúlt, így a rendelés nem nyílna meg. Ellenőrizd a dátumokat.');
 	$pickup = sanitize_textarea_field((string) ($r['pickup'] ?? ''));
 	if (mb_strlen($pickup) > 500) throw new RMG_Error('Az átvételi tájékoztató legfeljebb 500 karakter lehet.');
 	update_option('rmg_campaign', ['start' => $start, 'end' => $end, 'pickup' => $pickup], false);
