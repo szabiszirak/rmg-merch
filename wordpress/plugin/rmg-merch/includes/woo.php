@@ -119,6 +119,7 @@ function rmg_create_order(WP_User $user, array $body): array {
 		$order->set_billing_first_name($first);
 		$order->set_billing_last_name($last);
 		$order->set_billing_email($user->user_email);
+		$order->update_meta_data('_rmg_terms', RMG_LEGAL_VERSION . ' ' . gmdate('c'));
 		$order->set_payment_method($method);
 		$order->set_payment_method_title(rmg_payment_title($method));
 		if ($billing) {

@@ -12,6 +12,7 @@ function rmg_frontend_config(): array {
 		'privacyUrl' => get_privacy_policy_url() ?: '',
 		'home' => home_url('/'),
 		'payments' => rmg_payment_config(),
+		'legal' => rmg_legal_config(),
 	];
 }
 

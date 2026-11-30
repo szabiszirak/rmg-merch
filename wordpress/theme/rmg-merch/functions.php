@@ -72,5 +72,5 @@ function rmg_theme_header(): void { ?>
 	<header class="nav page-nav"><a class="brand" href="<?php echo esc_url(home_url('/')); ?>">RMG<span>RADNÓTI / SZEGED</span></a><a class="page-back" href="<?php echo esc_url(home_url('/#kollekcio')); ?>">← Vissza a pulóverekhez</a></header>
 <?php }
 function rmg_theme_footer(): void { ?>
-	<footer><a class="brand" href="<?php echo esc_url(home_url('/')); ?>">RMG<span>RADNÓTI / SZEGED</span></a><span>Szegedi Radnóti Miklós Kísérleti Gimnázium</span></footer>
+	<footer><a class="brand" href="<?php echo esc_url(home_url('/')); ?>">RMG<span>RADNÓTI / SZEGED</span></a><span>Szegedi Radnóti Miklós Kísérleti Gimnázium</span><?php if (function_exists('rmg_legal_config')): $l = rmg_legal_config(); $pc = function_exists('rmg_payment_config') ? rmg_payment_config() : []; ?><div class="footer-legal"><?php if (!empty($pc['barion']['logo'])): ?><img src="<?php echo esc_url($pc['barion']['logo']); ?>" alt="Fizetés Barionnal: bankkártya, Apple Pay, Google Pay" width="303" height="32" loading="lazy"><?php endif; ?><nav><a href="<?php echo esc_url($l['terms']); ?>">ÁSZF</a><a href="<?php echo esc_url($l['privacy']); ?>">Adatkezelési tájékoztató</a></nav><small>Üzemeltető: <?php echo esc_html($l['seller']); ?></small></div><?php endif; ?></footer>
 <?php }

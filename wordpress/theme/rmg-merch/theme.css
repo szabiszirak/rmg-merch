@@ -10,3 +10,19 @@
 .woocommerce-page-content table{width:100%;border-collapse:collapse;margin:16px 0}.woocommerce-page-content th,.woocommerce-page-content td{border-bottom:1px solid #d6d6cd;padding:10px 6px;text-align:left}
 .woocommerce-page-content .button,.woocommerce-page-content button[type=submit]{background:#171918;color:#f0f0eb;border:0;padding:14px 18px;font-weight:600;cursor:pointer}
 @media(max-width:700px){.page-content{padding:44px 20px 70px}.page-back{font-size:14px}}
+
+/* Lábléc: Barion-logók, ÁSZF, adatkezelés */
+footer{flex-wrap:wrap}
+footer .footer-legal{flex-basis:100%;order:4;display:flex;flex-wrap:wrap;align-items:center;gap:14px 28px;margin-top:8px;padding-top:20px;border-top:1px solid rgba(240,240,235,.16)}
+footer .footer-legal img{width:min(250px,100%);height:auto;display:block;background:#f0f0eb;padding:8px 10px;box-sizing:content-box}
+footer .footer-legal nav{display:flex;gap:20px;flex-wrap:wrap}
+footer .footer-legal nav a{font-size:14px;text-decoration:underline;text-underline-offset:3px;color:inherit}
+footer .footer-legal small{font-size:13px;opacity:.7;margin-left:auto}
+@media(max-width:640px){footer .footer-legal small{margin-left:0;flex-basis:100%}}
+.legal-table{width:100%;border-collapse:collapse;font-size:14px;margin:12px 0 24px}
+.legal-table th,.legal-table td{border:1px solid #d6d6cd;padding:10px 12px;text-align:left;vertical-align:top;white-space:normal;min-width:0;word-break:normal;overflow-wrap:anywhere}
+.legal-table{table-layout:fixed}
+.legal-table th:first-child,.legal-table td:first-child{width:20%}
+.legal-table th{background:#171918;color:#f0f0eb}
+.legal-meta{color:#656963;font-size:14px}
+@media(max-width:700px){.legal-table{display:block;overflow-x:auto}}
